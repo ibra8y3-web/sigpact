@@ -1,0 +1,23 @@
+[package]
+name = "sigpact-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+sigpact-core = { path = "../sigpact-core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_bytes.workspace = true
+serde_json.workspace = true
+ciborium.workspace = true
+hex.workspace = true
+rusqlite = { version = "0.31", features = ["bundled"] }
+tiny_http = "0.12"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+ring = "0.17"
+webpki-roots = "0.26"
+
+[dev-dependencies]
+rcgen = "0.13"

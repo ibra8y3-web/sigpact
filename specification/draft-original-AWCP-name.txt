@@ -1,0 +1,1222 @@
+شوف دا AWCP — Universal Federated AI Transaction Protocol
+
+Document ID: AWCP-ARCH-001
+Version: 0.1.0-draft
+Status: Research and Engineering Draft
+Category: Open Protocol Specification
+License: Apache-2.0 (Reference Implementation)
+Specification Language: English normative specification, with Arabic explanatory documentation
+Primary Implementation: Rust
+Initial Encoding: CBOR
+Architecture: Federated, Multi-Operator, Transport Independent
+
+---
+
+1. Executive Summary
+
+AWCP is a proposed open protocol for coordinating multi-agent transactions across independently operated AI systems.
+
+It defines interoperable mechanisms for:
+
+- Creating distributed agent transactions.
+- Defining execution commitments.
+- Assigning and transferring responsibility.
+- Coordinating independent participants.
+- Recording verifiable execution events.
+- Managing external side effects.
+- Recovering from uncertain execution outcomes.
+- Executing compensating operations.
+- Handling cancellation and revocation.
+- Obtaining human approval.
+- Producing portable transaction evidence.
+
+AWCP does not define how AI models reason, plan, generate answers, or select tools.
+
+It standardizes the coordination semantics that allow independently implemented agents to participate in the same transaction.
+
+1.1 Core Objective
+
+Enable agents from different vendors, models, operating systems, and infrastructure providers to participate in a common transaction without requiring a shared proprietary runtime.
+
+1.2 Design Principle
+
+A distributed agent transaction must remain understandable, recoverable, and auditable independently of the agent that originally executed it.
+
+---
+
+2. Scope and Non-Goals
+
+2.1 In Scope
+
+1. Transaction definition and identity.
+2. Federated participant registration.
+3. Transaction contract negotiation.
+4. Execution responsibility management.
+5. Execution event sequencing.
+6. External effect declarations.
+7. Idempotency and deduplication.
+8. Uncertain outcome reconciliation.
+9. Compensation operations.
+10. Human approval requirements.
+11. Revocation propagation.
+12. Evidence generation and verification.
+13. Cross-vendor interoperability.
+14. Transaction recovery and migration.
+
+2.2 Explicitly Out of Scope
+
+AWCP does not standardize:
+
+- LLM architecture.
+- Model weights or inference APIs.
+- Prompt formats.
+- Agent reasoning algorithms.
+- General-purpose agent discovery.
+- Agent identity infrastructure.
+- A replacement for MCP.
+- A replacement for A2A.
+- A replacement for HTTP, QUIC, or TLS.
+- A global blockchain.
+- A mandatory centralized coordinator.
+- Universal ACID transactions across unrelated external services.
+
+2.3 Protocol Composition
+
+AWCP is designed to work alongside:
+
+- A2A for agent communication and task interaction.
+- MCP for tool and resource integration.
+- IETF AgentProto for dialog correlation and lifecycle.
+- OAuth 2.0 and established authorization systems.
+- TLS 1.3 for secure transport.
+- HTTP Message Signatures for message authentication where applicable.
+- CBOR for compact binary serialization.
+
+---
+
+3. Architectural Model
+
+AWCP uses a federated architecture consisting of independently operated transaction participants.
+
+3.1 Participants
+
+Transaction Initiator
+
+Creates a transaction and defines its objective and constraints.
+
+Transaction Coordinator
+
+Coordinates transaction progress, records decisions, and manages participant responsibilities.
+
+The coordinator may be operated by the initiator or an independent organization.
+
+Agent Participant
+
+An independently implemented agent that accepts responsibility for one or more transaction steps.
+
+Resource Provider
+
+An external service that performs an operation or manages a resource affected by the transaction.
+
+Approval Authority
+
+A human or authorized system that approves actions requiring additional authorization.
+
+Evidence Verifier
+
+Validates transaction events, signatures, and evidence chains.
+
+3.2 Federated Architecture
+
+Each organization controls its own agents, policies, credentials, and internal infrastructure.
+
+No organization is required to expose its internal orchestration engine.
+
+A federation participant exposes only the protocol interface and the information required for authorized coordination.
+
+Participants may communicate directly or through permitted relays.
+
+The protocol must not require one global database or one global service provider.
+
+3.3 Logical Architecture
+
+Application / Agent Runtime
+↓
+AWCP Client SDK
+↓
+Transaction Protocol Interface
+↓
+Transaction Coordination Engine
+↓
+Participant Federation
+↓
+Local Agent Runtime / External Services
+
+Each participant maintains its own durable state.
+
+The coordinator maintains a transaction-level view without becoming the sole authority over all participant-local facts.
+
+---
+
+4. Core Data Model
+
+AWCP defines the following primary objects.
+
+4.1 Transaction
+
+Represents a distributed business or computational operation.
+
+Required properties:
+
+- transaction_id
+- protocol_version
+- initiator
+- coordinator
+- objective
+- constraints
+- participants
+- execution_plan_reference
+- current_state
+- created_at
+- expires_at
+
+4.2 Transaction Contract
+
+Defines the agreed rules governing a transaction.
+
+It includes:
+
+- Permitted operations.
+- Participant responsibilities.
+- Required inputs and outputs.
+- Authorization requirements.
+- Resource limits.
+- Time limits.
+- Approval requirements.
+- Retry policies.
+- Compensation policies.
+- Data handling constraints.
+- Completion conditions.
+
+A contract must be versioned and cryptographically bound to the transaction.
+
+4.3 Participant Record
+
+Defines the participation of an agent or organization.
+
+Properties:
+
+- participant_id
+- organization_id
+- agent_identity_reference
+- accepted_contract_hash
+- assigned_roles
+- authorization_reference
+- participation_state
+- lease_expiration
+
+4.4 Execution Step
+
+Defines one independently managed operation.
+
+Properties:
+
+- step_id
+- transaction_id
+- participant_id
+- operation_type
+- input_reference
+- output_reference
+- dependency_ids
+- idempotency_key
+- deadline
+- effect_classification
+- compensation_reference
+- execution_state
+
+4.5 Execution Event
+
+Represents an immutable recorded event.
+
+Properties:
+
+- event_id
+- transaction_id
+- step_id
+- participant_id
+- event_sequence
+- event_type
+- previous_event_hash
+- payload_hash
+- timestamp
+- signature_reference
+
+4.6 Evidence Record
+
+Contains verifiable evidence associated with an operation.
+
+Evidence may include:
+
+- Signed execution receipts.
+- Resource provider receipts.
+- Approval records.
+- Output hashes.
+- External transaction identifiers.
+- Verification results.
+
+Evidence does not automatically prove that an AI-generated statement is factually correct.
+
+---
+
+5. Transaction State Machine
+
+AWCP defines a transaction lifecycle independent of any individual agent conversation.
+
+5.1 States
+
+- CREATED
+- PROPOSED
+- NEGOTIATING
+- ACCEPTED
+- PREPARING
+- EXECUTING
+- WAITING_APPROVAL
+- WAITING_PARTICIPANT
+- RECONCILING
+- COMPENSATING
+- COMMITTING
+- COMPLETED
+- PARTIALLY_COMPLETED
+- FAILED
+- CANCEL_REQUESTED
+- CANCELLED
+- EXPIRED
+- MANUAL_INTERVENTION_REQUIRED
+
+5.2 State Transition Rules
+
+CREATED → PROPOSED
+PROPOSED → NEGOTIATING
+NEGOTIATING → ACCEPTED
+NEGOTIATING → REJECTED
+ACCEPTED → PREPARING
+PREPARING → EXECUTING
+EXECUTING → WAITING_APPROVAL
+EXECUTING → WAITING_PARTICIPANT
+EXECUTING → RECONCILING
+EXECUTING → COMMITTING
+RECONCILING → EXECUTING
+RECONCILING → COMPENSATING
+RECONCILING → MANUAL_INTERVENTION_REQUIRED
+COMPENSATING → CANCELLED
+COMPENSATING → FAILED
+COMMITTING → COMPLETED
+COMMITTING → PARTIALLY_COMPLETED
+
+Additional transitions must be explicitly defined in the applicable protocol profile.
+
+A participant must not be able to change a transaction state outside its authorized role.
+
+5.3 Terminal States
+
+The following are terminal states:
+
+- COMPLETED
+- PARTIALLY_COMPLETED
+- FAILED
+- CANCELLED
+- EXPIRED
+
+A terminal transaction cannot silently return to EXECUTING.
+
+A new attempt must create a new transaction or use an explicitly defined continuation mechanism.
+
+---
+
+6. Federated Coordination
+
+6.1 Participant Admission
+
+Before accepting a transaction, a participant must:
+
+1. Authenticate the requesting party.
+2. Validate the transaction contract.
+3. Check its own capabilities.
+4. Evaluate authorization.
+5. Check available resources.
+6. Verify deadlines and constraints.
+7. Accept or reject the assignment.
+
+Acceptance represents a commitment within the declared contract, not an unconditional guarantee of successful execution.
+
+6.2 Responsibility Transfer
+
+Responsibility transfer must be an explicit protocol operation.
+
+The transfer process consists of:
+
+1. Transfer proposal.
+2. Current participant declaration.
+3. Evidence and checkpoint submission.
+4. Successor participant acceptance.
+5. Authorization validation.
+6. Responsibility transfer confirmation.
+7. Previous participant release.
+
+The transfer must have a unique transfer identifier.
+
+A coordinator must not assume that responsibility has moved simply because a message was sent.
+
+6.3 Participant Leases
+
+Participants may receive time-bounded leases.
+
+A lease defines:
+
+- Participant identity.
+- Transaction identity.
+- Assigned responsibility.
+- Validity interval.
+- Renewal conditions.
+- Revocation conditions.
+
+Expired leases cannot authorize new external side effects.
+
+Lease expiration does not prove that an already-issued external operation failed.
+
+Such operations require reconciliation.
+
+---
+
+7. External Effects and Transaction Consistency
+
+This section is fundamental.
+
+AWCP must not claim universal exactly-once execution.
+
+A distributed protocol cannot guarantee exactly-once external side effects when the resource provider does not support idempotency or authoritative status reconciliation.
+
+Therefore AWCP defines explicit execution semantics.
+
+7.1 Effect Classification
+
+Each operation must declare one of the following:
+
+READ_ONLY
+
+Does not modify external state.
+
+IDEMPOTENT_WRITE
+
+Can be repeated safely under its defined idempotency scope.
+
+NON_IDEMPOTENT_WRITE
+
+May produce a different or duplicate effect when repeated.
+
+REVERSIBLE
+
+Has a defined compensation operation.
+
+IRREVERSIBLE
+
+Cannot be guaranteed to be undone.
+
+UNKNOWN_EFFECT
+
+The execution outcome cannot currently be established.
+
+7.2 Idempotency
+
+Each externally effective operation must have an idempotency key when supported by the destination service.
+
+The key must be bound to:
+
+- Transaction ID.
+- Step ID.
+- Operation identity.
+- Relevant input hash.
+
+Reusing an idempotency key with different operation parameters must be rejected.
+
+7.3 Execution Semantics
+
+The default delivery model is at-least-once.
+
+The protocol combines:
+
+- Durable event recording.
+- Idempotency keys.
+- Operation receipts.
+- Retry limits.
+- Reconciliation.
+- Compensation.
+
+A participant must never interpret a network timeout as proof that an external operation did not happen.
+
+7.4 Unknown Outcomes
+
+When an operation times out after dispatch:
+
+1. Mark its state UNKNOWN.
+2. Do not automatically repeat a non-idempotent operation.
+3. Query the resource provider if supported.
+4. Validate any returned receipt.
+5. Reconcile the result.
+6. Continue, compensate, or require human intervention.
+
+---
+
+8. Compensation Model
+
+AWCP supports Saga-style compensation.
+
+Each operation may declare a compensation operation before execution.
+
+A compensation is not necessarily a literal rollback.
+
+Examples:
+
+- Cancel an order.
+- Issue a refund.
+- Revoke a created credential.
+- Release a reservation.
+- Notify affected participants.
+- Create a corrective transaction.
+
+Compensations must be independently authorized.
+
+Compensations must be idempotent wherever possible.
+
+A failed compensation must be recorded as an unresolved transaction condition.
+
+The protocol must distinguish:
+
+- Compensation requested.
+- Compensation accepted.
+- Compensation executing.
+- Compensation completed.
+- Compensation failed.
+- Compensation requiring manual intervention.
+
+The protocol must not mark a transaction CANCELLED merely because compensation was requested.
+
+---
+
+9. Human Approval
+
+AWCP supports explicit human approval gates.
+
+An approval request contains:
+
+- Approval ID.
+- Transaction ID.
+- Requested operation.
+- Relevant resource.
+- Expected external effect.
+- Financial limits, if applicable.
+- Expiration.
+- Approver identity requirements.
+- Contract hash.
+
+The approval response must be signed or authenticated through an established authorization mechanism.
+
+An approval is bound to the exact operation and contract version.
+
+Changes to the operation that materially affect its risk or scope require renewed approval.
+
+Silence is not approval.
+
+---
+
+10. Protocol Messages
+
+AWCP version 0.1 proposes the following message families.
+
+10.1 Transaction Management
+
+- AWCP_TRANSACTION_CREATE
+- AWCP_TRANSACTION_PROPOSE
+- AWCP_TRANSACTION_ACCEPT
+- AWCP_TRANSACTION_REJECT
+- AWCP_TRANSACTION_STATUS
+- AWCP_TRANSACTION_CANCEL
+- AWCP_TRANSACTION_CLOSE
+
+10.2 Participant Management
+
+- AWCP_PARTICIPANT_REGISTER
+- AWCP_PARTICIPANT_ACCEPT
+- AWCP_PARTICIPANT_REJECT
+- AWCP_PARTICIPANT_HEARTBEAT
+- AWCP_PARTICIPANT_REVOKE
+
+10.3 Execution Management
+
+- AWCP_STEP_ASSIGN
+- AWCP_STEP_ACCEPT
+- AWCP_STEP_START
+- AWCP_STEP_RESULT
+- AWCP_STEP_FAILURE
+- AWCP_STEP_RECEIPT
+
+10.4 Responsibility Transfer
+
+- AWCP_TRANSFER_PROPOSE
+- AWCP_TRANSFER_CHECKPOINT
+- AWCP_TRANSFER_ACCEPT
+- AWCP_TRANSFER_COMMIT
+- AWCP_TRANSFER_REJECT
+
+10.5 Recovery
+
+- AWCP_RECOVER_REQUEST
+- AWCP_RECONCILE_REQUEST
+- AWCP_RECONCILE_RESULT
+- AWCP_RETRY_REQUEST
+
+10.6 Compensation
+
+- AWCP_COMPENSATION_DECLARE
+- AWCP_COMPENSATION_REQUEST
+- AWCP_COMPENSATION_ACCEPT
+- AWCP_COMPENSATION_RESULT
+- AWCP_COMPENSATION_FAILURE
+
+10.7 Approval
+
+- AWCP_APPROVAL_REQUEST
+- AWCP_APPROVAL_GRANT
+- AWCP_APPROVAL_DENY
+- AWCP_APPROVAL_EXPIRE
+- AWCP_APPROVAL_REVOKE
+
+The exact wire representation and error registry must be frozen only after interoperability testing.
+
+---
+
+11. Message Envelope
+
+The initial logical message envelope contains:
+
+- protocol
+- version
+- message_id
+- transaction_id
+- participant_id
+- message_type
+- created_at
+- expires_at
+- sequence
+- correlation_id
+- idempotency_key
+- payload
+- payload_hash
+- signature
+
+All security-sensitive fields must be validated independently of application-provided content.
+
+11.1 Encoding
+
+CBOR is the proposed initial encoding.
+
+JSON is permitted for diagnostic tools and human-readable development interfaces.
+
+The protocol must define:
+
+- Canonical encoding rules.
+- Maximum message size.
+- Maximum nesting depth.
+- Unknown field behavior.
+- Version negotiation.
+- Extension handling.
+- Canonical hashing rules.
+
+---
+
+12. Event and Evidence Architecture
+
+AWCP uses an append-only logical event history.
+
+Each event references the preceding event in its relevant sequence.
+
+The event chain supports:
+
+- Integrity verification.
+- Duplicate detection.
+- Transaction reconstruction.
+- Responsibility auditing.
+- Recovery analysis.
+- Evidence export.
+
+Each participant maintains its own authoritative event records.
+
+A coordinator may maintain a derived transaction view.
+
+The protocol does not require a global blockchain or distributed consensus network.
+
+Event signatures establish who issued an event and whether it was modified; they do not independently establish that the event's claims are true.
+
+---
+
+13. Security Architecture
+
+13.1 Security Principles
+
+- Least privilege.
+- Explicit delegation.
+- Cross-domain authentication.
+- Separation of agent identity and principal identity.
+- Scoped authorization.
+- Replay protection.
+- Message integrity.
+- Confidentiality.
+- Revocation.
+- Auditability.
+- Privacy minimization.
+
+13.2 Cryptography
+
+The initial implementation should use established, maintained cryptographic libraries.
+
+Proposed profiles:
+
+- TLS 1.3 for transport security.
+- Ed25519 signatures where supported by the selected profile.
+- SHA-256 or an explicitly negotiated approved hash algorithm.
+- COSE structures for signed CBOR objects where appropriate.
+- OAuth 2.0 access tokens for delegated authorization.
+- Short-lived credentials and audience restrictions.
+
+AWCP must not invent its own cryptographic primitives.
+
+13.3 Threat Model
+
+The specification must address:
+
+1. Malicious participants.
+2. Compromised agents.
+3. Coordinator compromise.
+4. Forged receipts.
+5. Replay attacks.
+6. Duplicate execution.
+7. Confused deputy attacks.
+8. Privilege escalation.
+9. Malicious compensation requests.
+10. Transaction substitution.
+11. Stale authorization.
+12. Denial of service.
+13. Sensitive metadata leakage.
+14. Malicious or misleading execution evidence.
+
+13.4 Coordinator Trust
+
+The coordinator is not automatically trusted with unrestricted authority.
+
+Participants validate transaction scope and their own authorization independently.
+
+The coordinator cannot grant itself permissions that were not delegated.
+
+---
+
+14. Transport and Interoperability
+
+AWCP is transport-independent at the logical protocol level.
+
+Initial binding:
+
+- HTTPS with CBOR payloads.
+
+Additional bindings may be evaluated later:
+
+- HTTP/3.
+- QUIC.
+- WebSocket.
+- Message brokers.
+- A2A integration.
+- MCP integration.
+
+The initial release must not require all bindings.
+
+A participant must advertise its supported protocol versions and bindings.
+
+---
+
+15. Federation and Discovery
+
+AWCP does not create a mandatory global agent directory.
+
+Participant discovery can use:
+
+- A2A Agent Cards.
+- Existing service registries.
+- Organization-controlled directories.
+- DNS and authenticated metadata.
+- Direct endpoint configuration.
+
+Discovery must not imply authorization.
+
+A discovered participant must still authenticate and evaluate the requested transaction independently.
+
+Federation policies must allow organizations to restrict:
+
+- Accepted counterparties.
+- Permitted transaction classes.
+- Maximum transaction values.
+- Data residency.
+- Required evidence.
+- Delegation depth.
+- External side effects.
+
+---
+
+16. Interoperability with Existing Protocols
+
+MCP
+
+MCP adapters expose AWCP transaction operations as tools and resources.
+
+MCP remains responsible for its own tool interaction semantics.
+
+A2A
+
+A2A can carry task requests and results associated with AWCP transactions.
+
+A2A task identifiers and AWCP transaction identifiers remain distinct.
+
+IETF AgentProto
+
+AWCP should reuse the standardized dialog context when available.
+
+Dialog lifecycle must not be duplicated inside AWCP.
+
+Temporal and Workflow Engines
+
+An implementation may use Temporal or another durable execution engine internally.
+
+That engine is not required to be exposed over the network.
+
+The external AWCP contract remains independent of the internal orchestration implementation.
+
+---
+
+17. Reference Implementation
+
+The initial reference implementation will be written in Rust.
+
+17.1 Core Modules
+
+- awcp-core
+- awcp-wire
+- awcp-contract
+- awcp-identity
+- awcp-authz
+- awcp-coordinator
+- awcp-participant
+- awcp-eventlog
+- awcp-execution
+- awcp-idempotency
+- awcp-reconciliation
+- awcp-compensation
+- awcp-approval
+- awcp-evidence
+- awcp-transport-http
+- awcp-testkit
+
+17.2 Storage
+
+Initial implementation:
+
+- SQLite for local development.
+- PostgreSQL for multi-instance deployments.
+
+The protocol does not mandate a database technology.
+
+17.3 SDKs
+
+Planned SDKs:
+
+- Rust.
+- Python.
+- Go.
+- TypeScript.
+
+Rust is the reference implementation, not a requirement for other implementations.
+
+---
+
+18. Repository Structure
+
+awcp/
+
+- specification/
+  
+  - architecture.md
+  - terminology.md
+  - transaction-model.md
+  - state-machine.md
+  - contract-format.md
+  - message-format.md
+  - participant-model.md
+  - responsibility-transfer.md
+  - consistency.md
+  - idempotency.md
+  - reconciliation.md
+  - compensation.md
+  - approval.md
+  - security.md
+  - privacy.md
+  - federation.md
+  - transport-bindings.md
+  - interoperability.md
+
+- crates/
+  
+  - awcp-core/
+  - awcp-wire/
+  - awcp-contract/
+  - awcp-identity/
+  - awcp-authz/
+  - awcp-coordinator/
+  - awcp-participant/
+  - awcp-eventlog/
+  - awcp-execution/
+  - awcp-idempotency/
+  - awcp-reconciliation/
+  - awcp-compensation/
+  - awcp-approval/
+  - awcp-evidence/
+  - awcp-transport-http/
+  - awcp-testkit/
+
+- adapters/
+  
+  - a2a/
+  - mcp/
+  - temporal/
+
+- sdks/
+  
+  - python/
+  - go/
+  - typescript/
+
+- examples/
+  
+  - two-agent-transaction/
+  - federated-purchase/
+  - human-approval/
+  - participant-failure/
+  - uncertain-execution/
+  - responsibility-transfer/
+  - compensation/
+  - manual-reconciliation/
+
+- tests/
+  
+  - unit/
+  - integration/
+  - conformance/
+  - security/
+  - fuzzing/
+  - chaos/
+  - interoperability/
+  - performance/
+
+- research/
+  
+  - prior-art.md
+  - competitor-analysis.md
+  - novelty-assessment.md
+  - standards-mapping.md
+
+- governance/
+  
+  - contributing.md
+  - code-of-conduct.md
+  - release-policy.md
+  - specification-governance.md
+
+- LICENSE
+
+- README.md
+
+- SECURITY.md
+
+- CONTRIBUTING.md
+
+---
+
+19. Conformance Requirements
+
+AWCP must define multiple conformance profiles.
+
+Profile A — Transaction Initiator
+
+Must create transactions, define constraints, and verify responses.
+
+Profile B — Coordinator
+
+Must implement state transitions, participant management, and event sequencing.
+
+Profile C — Participant
+
+Must validate contracts, execute authorized steps, and produce results.
+
+Profile D — Evidence Verifier
+
+Must verify event signatures, references, and evidence-chain consistency.
+
+Profile E — Full Implementation
+
+Must support all mandatory functions across the selected profiles.
+
+An implementation must declare its supported profiles and optional capabilities.
+
+---
+
+20. Testing and Validation Plan
+
+Testing is a protocol requirement, not an optional quality activity.
+
+20.1 Unit Tests
+
+Test:
+
+- Contract validation.
+- State transitions.
+- Authorization checks.
+- Event serialization.
+- Signature verification.
+- Idempotency-key validation.
+- Compensation registration.
+- Approval expiration.
+
+20.2 Integration Tests
+
+Test at least two independent participants communicating through the protocol.
+
+The participants must use separate storage and independent runtime processes.
+
+20.3 Fault Injection
+
+Inject failures at every critical transaction boundary:
+
+- Before message delivery.
+- After message delivery.
+- Before external operation.
+- After external operation.
+- Before receipt creation.
+- After receipt creation.
+- Before event persistence.
+- After event persistence.
+- During responsibility transfer.
+- During compensation.
+
+Verify that recovery does not silently duplicate external effects.
+
+20.4 Network Tests
+
+Simulate:
+
+- High latency.
+- Packet loss.
+- Network interruption.
+- Reordered delivery.
+- Duplicate delivery.
+- Connection reset.
+- Coordinator unavailability.
+- Participant restart.
+
+20.5 Security Tests
+
+Test:
+
+- Forged signatures.
+- Replayed messages.
+- Expired credentials.
+- Revoked permissions.
+- Unauthorized state transitions.
+- Contract hash substitution.
+- Participant impersonation.
+- Cross-transaction data access.
+- Malicious compensation instructions.
+
+20.6 Fuzz Testing
+
+Fuzz:
+
+- CBOR decoding.
+- Message envelopes.
+- Contract parsing.
+- State transitions.
+- Event reconstruction.
+- Signature metadata.
+- Extension processing.
+
+20.7 Interoperability Tests
+
+Two implementations from different organizations must be able to:
+
+1. Negotiate a transaction.
+2. Accept participants.
+3. Execute a multi-step workflow.
+4. Record results.
+5. Recover after failure.
+6. Reconcile an uncertain external operation.
+7. Complete or compensate the transaction.
+8. Independently verify its evidence.
+
+---
+
+21. Acceptance Criteria for Version 0.1
+
+The first implementation is accepted only when:
+
+- Two independently running participants can communicate.
+- Transactions survive coordinator restart.
+- Participant restarts do not corrupt transaction history.
+- Duplicate messages are detected.
+- Idempotency is enforced where supported.
+- Unknown outcomes are not blindly retried.
+- Compensation states are accurately recorded.
+- Human approval gates are enforced.
+- Unauthorized participants cannot take over assignments.
+- Signed evidence can be independently verified.
+- Protocol conformance tests pass.
+
+Performance targets must be measured and published rather than invented in advance.
+
+---
+
+22. Novelty and Prior-Art Assessment
+
+AWCP must not claim to have invented:
+
+- Distributed transactions.
+- Saga.
+- Event Sourcing.
+- Durable execution.
+- Idempotency.
+- Agent-to-agent communication.
+- Agent identity.
+- Dialog lifecycle management.
+- Tool integration.
+
+These are established concepts or are already addressed by existing projects and standards.
+
+The proposed contribution is a framework-neutral, interoperable wire-level transaction coordination model specifically designed for independently administered AI-agent participants.
+
+Potential differentiators requiring research validation:
+
+1. Portable transaction contracts across autonomous agent providers.
+2. Protocol-level responsibility transfer with explicit acceptance and evidence.
+3. Standardized external-effect classification.
+4. Cross-provider uncertain-outcome reconciliation.
+5. Federated compensation semantics.
+6. Portable transaction evidence and independent verification.
+7. Explicit separation between conversational tasks and externally effective transactions.
+
+No claim of global novelty is made until a systematic literature, repository, standards, and patent review is completed.
+
+---
+
+23. Development Roadmap
+
+Stage 0 — Prior-Art Review
+
+- Review IETF AgentProto.
+- Review A2A and MCP.
+- Review ANP.
+- Review Saga and durable execution systems.
+- Review transaction and workflow standards.
+- Search academic papers and patents.
+- Resolve the AWCP naming conflict.
+
+Stage 1 — Formal Specification
+
+- Freeze terminology.
+- Define the transaction state machine.
+- Define message envelopes.
+- Define contracts.
+- Define effect semantics.
+- Define recovery and compensation rules.
+
+Stage 2 — Rust Reference Implementation
+
+- Core transaction engine.
+- Federated participants.
+- Durable event log.
+- Authorization integration.
+- HTTP/CBOR transport.
+
+Stage 3 — Failure and Security Validation
+
+- Crash recovery.
+- Reconciliation.
+- Compensation.
+- Fuzzing.
+- Adversarial tests.
+
+Stage 4 — Cross-Platform SDKs
+
+- Python.
+- Go.
+- TypeScript.
+
+Stage 5 — Interoperability Demonstrations
+
+- Independent A2A implementations.
+- MCP integration.
+- Multiple organization deployments.
+- Cross-provider transaction recovery.
+
+Stage 6 — Open Standard Development
+
+- Public technical review.
+- Versioned specification.
+- Interoperability events.
+- Independent implementations.
+- Submission to an appropriate standards organization if the work demonstrates sufficient distinct value.
+
+---
+
+24. Licensing and Governance
+
+Reference implementation:
+
+Apache License 2.0.
+
+Specification documents:
+
+CC BY 4.0 is proposed for documentation, subject to final governance review.
+
+Contributors must follow an explicit contribution and intellectual-property policy.
+
+The project should establish:
+
+- Public issue tracking.
+- Public specification discussions.
+- Versioned change proposals.
+- Security disclosure procedures.
+- Interoperability requirements.
+- Independent maintainer review.
+- Transparent release governance.
+
+No single vendor should have unilateral control over protocol compatibility.
+
+---
+
+25. Final Technical Position
+
+AWCP is intended to provide the transaction coordination layer for federated AI systems.
+
+It does not attempt to replace the communication, tool integration, identity, or transport protocols already being developed by the global community.
+
+Its success depends on proving that independent agents can participate in a shared transaction with explicit commitments, safe recovery, accurate external-effect handling, and portable evidence.
+
+The first release is a research and engineering draft.
+
+Global adoption, formal novelty, and standards-track status remain goals rather than established achievements.
+
+Project principle: Coordinate the work. Preserve the evidence. Recover safely. Never confuse a message with a completed operation.

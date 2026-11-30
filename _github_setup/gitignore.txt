@@ -1,0 +1,23 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Local files and secrets
+.env
+*.pem
+*.key
+*.db
+*.sqlite
+*.log
+.DS_Store

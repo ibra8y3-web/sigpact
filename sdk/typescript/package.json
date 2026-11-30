@@ -1,0 +1,20 @@
+{
+  "name": "sigpact",
+  "version": "0.4.0",
+  "description": "SIGPACT canonical CBOR, signed envelopes and HTTP client (reference, draft). No runtime dependencies; Node >= 20.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}

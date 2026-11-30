@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --workspace --release
+      - name: Test
+        run: |
+          ulimit -n 4096
+          cargo test --workspace --release
+
+  sdks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the sigpact binary (the SDK tests compare against it)
+        run: cargo build -p sigpact-cli --release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python SDK tests
+        run: |
+          pip install "cryptography>=41" "cbor2==5.6.5" pycose
+          cd sdk/python
+          PYTHONPATH=. python -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: TypeScript SDK tests
+        run: |
+          cd sdk/typescript
+          npm ci
+          npm test

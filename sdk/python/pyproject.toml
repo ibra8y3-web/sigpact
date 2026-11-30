@@ -1,0 +1,10 @@
+[project]
+name = "sigpact"
+version = "0.4.0"
+description = "SIGPACT canonical CBOR, signed envelopes and HTTP client (reference, draft)"
+requires-python = ">=3.9"
+dependencies = ["cryptography>=41"]
+license = { text = "Apache-2.0" }
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
